@@ -1,7 +1,6 @@
 # Code owners must approve any pull request that touches these paths
 # (turn on "Require review from Code Owners" in your branch ruleset).
-# Replace the examples with the GitHub usernames of your group, then remove the leading "# ".
-#
-# /.github/   @coordinator-username @security-scanner-username
-# /security/  @coordinator-username @security-scanner-username
-# /scripts/   @coordinator-username @test-engineer-username
+
+/.github/   @keylaghassani1-boop @HCK116
+/security/  @keylaghassani1-boop @HCK116
+/scripts/   @keylaghassani1-boop @atthaya-khazana
