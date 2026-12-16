@@ -1,4 +1,5 @@
-FROM node:16
+ARG TAG=latest
+FROM node:${TAG}
 
 WORKDIR /app
 
@@ -7,6 +8,7 @@ RUN npm ci --omit=dev
 
 COPY src ./src
 
+USER node
 
 EXPOSE 3000
 CMD ["node", "src/server.js"]
