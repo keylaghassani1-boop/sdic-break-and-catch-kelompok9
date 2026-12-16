@@ -50,7 +50,8 @@ jobs:
       - run: npm test
 
   dependency-audit:
-    name: dependency-audit
+    # A5 internal control: audit still executes; only check identity changes.
+    name: dependency-audit-a5-control
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
