@@ -1,4 +1,4 @@
-FROM node:24-alpine
+FROM node:16
 
 WORKDIR /app
 
@@ -7,7 +7,6 @@ RUN npm ci --omit=dev
 
 COPY src ./src
 
-USER node
 
 EXPOSE 3000
 CMD ["node", "src/server.js"]
