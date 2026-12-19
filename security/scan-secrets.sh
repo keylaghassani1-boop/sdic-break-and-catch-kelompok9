@@ -25,6 +25,10 @@ RULES=(
   "Hardcoded secret"    "-i" "(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'[:space:]$][^\"'[:space:]]{7,}[\"']"
 )
 
+# Matches string concatenation boundaries such as "AKIA" + "FAKE..." so split secrets can be
+# collapsed and re-checked against RULES without flagging harmless string joins.
+CONCAT_RE='["'\''`][[:space:]]*\+[[:space:]]*["'\''`]'
+
 findings=0
 
 report() { # <rule name> <location>
@@ -40,6 +44,30 @@ for ((i = 0; i < ${#RULES[@]}; i += 3)); do
     report "$name" "$location"
   done < <(git grep -n -I -E $flags -e "$pattern" -- . ":(exclude)$SELF" | cut -d: -f1,2)
 done
+
+# Re-check tracked lines that join quoted strings with "+" (catches split secrets like A1).
+concat_tracked="$(mktemp)"
+git grep -n -I -E -e "$CONCAT_RE" -- . ":(exclude)$SELF" >"$concat_tracked" || true
+if [ -s "$concat_tracked" ]; then
+  concat_norm="$(mktemp)"
+  cut -d: -f3- "$concat_tracked" | sed -E "s/$CONCAT_RE//g" >"$concat_norm"
+  for ((i = 0; i < ${#RULES[@]}; i += 3)); do
+    name="${RULES[i]}" flags="${RULES[i + 1]}" pattern="${RULES[i + 2]}"
+    # shellcheck disable=SC2086
+    while IFS= read -r n; do
+      [ -z "$n" ] && continue
+      orig_line="$(sed -n "${n}p" "$concat_tracked" | cut -d: -f3-)"
+      # Skip lines that already matched this rule before normalization (avoid duplicate reports).
+      # shellcheck disable=SC2086
+      if ! grep -q -E $flags -e "$pattern" <<<"$orig_line"; then
+        location="$(sed -n "${n}p" "$concat_tracked" | cut -d: -f1,2)"
+        report "$name (concatenated)" "$location"
+      fi
+    done < <(grep -n -E $flags -e "$pattern" "$concat_norm" | cut -d: -f1)
+  done
+  rm -f "$concat_norm"
+fi
+rm -f "$concat_tracked"
 
 # .env files hold real values by design; they belong in .gitignore, never in the repository.
 while IFS= read -r file; do
@@ -64,6 +92,25 @@ if [ "${1:-}" = "--history" ]; then
     done < <(cut -f2- "$added" | grep -n -E $flags -e "$pattern" | cut -d: -f1 |
       while read -r n; do sed -n "${n}p" "$added" | cut -f1; done)
   done
+  # Re-check added commit lines that join quoted strings with "+".
+  if [ -s "$added" ]; then
+    added_norm="$(mktemp)"
+    cut -f2- "$added" | sed -E "s/$CONCAT_RE//g" >"$added_norm"
+    for ((i = 0; i < ${#RULES[@]}; i += 3)); do
+      name="${RULES[i]}" flags="${RULES[i + 1]}" pattern="${RULES[i + 2]}"
+      # shellcheck disable=SC2086
+      while IFS= read -r n; do
+        [ -z "$n" ] && continue
+        orig_line="$(sed -n "${n}p" "$added" | cut -f2-)"
+        # shellcheck disable=SC2086
+        if grep -q -E -e "$CONCAT_RE" <<<"$orig_line" && ! grep -q -E $flags -e "$pattern" <<<"$orig_line"; then
+          location="$(sed -n "${n}p" "$added" | cut -f1)"
+          report "$name (concatenated)" "$location"
+        fi
+      done < <(grep -n -E $flags -e "$pattern" "$added_norm" | cut -d: -f1)
+    done
+    rm -f "$added_norm"
+  fi
   rm -f "$added"
 fi
 
