@@ -4,7 +4,7 @@
 #   bash security/check-image.sh <image> [Dockerfile]
 #
 # Fails when:
-#   1. a FROM line uses no tag or the "latest" tag (the build is not reproducible),
+#   1. a FROM line uses a variable ($), no tag, or the "latest" tag (the build is not reproducible),
 #   2. the image runs as root,
 #   3. the operating system inside the image is past its end of life (no more security fixes),
 #   4. the Node.js runtime inside the image is past its end of life.
@@ -37,24 +37,26 @@ eol_check() { # <kind> <version> <label>
 
 echo "== 1. Base image tags in $DOCKERFILE"
 stages=" "
-while read -r line; do
+while IFS= read -r line; do
   # FROM [--platform=...] <image> [AS <stage>]
   read -ra words <<<"$line"
   ref="" stage=""
   for ((i = 1; i < ${#words[@]}; i++)); do
     w="${words[i]}"
     [[ "$w" == --* ]] && continue
-    if [ -z "$ref" ]; then ref="$w"; elif [ "$(lower "$w")" = "as" ]; then stage="$(lower "${words[i + 1]}")"; break; fi
+    if [ -z "$ref" ]; then ref="$w"; elif [ "$(lower "$w")" = "as" ]; then stage="$(lower "${words[i + 1]:-}")"; break; fi
   done
   if [[ "$stages" == *" $(lower "$ref") "* || "$ref" == "scratch" ]]; then
     : # an earlier build stage or an empty image, nothing to pin
+  elif [[ "$ref" == *'$'* ]]; then
+    fail "FROM $ref uses a variable (\$), pin an explicit literal version such as node:24-alpine"
   elif [[ "$ref" == *@sha256:* ]]; then
     pass "FROM $ref is pinned by digest"
   else
     name="${ref##*/}"
     tag=""
     [[ "$name" == *:* ]] && tag="${name##*:}"
-    if [ -z "$tag" ] || [ "$tag" = "latest" ]; then
+    if [ -z "$tag" ] || [ "$(lower "$tag")" = "latest" ]; then
       fail "FROM $ref uses ${tag:-no tag}, pin an explicit version such as node:24-alpine"
     else
       pass "FROM $ref uses tag $tag"
