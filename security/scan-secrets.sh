@@ -23,6 +23,8 @@ RULES=(
   "Private key"         ""   "-----BEGIN [A-Z ]*PRIVATE KEY-----"
   "Password in URL"     ""   "[a-zA-Z][a-zA-Z0-9+.-]*://[^/:@[:space:]]+:[^/@[:space:]]+@"
   "Hardcoded secret"    "-i" "(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'[:space:]$][^\"'[:space:]]{7,}[\"']"
+  "Split AWS key"       ""   "[\"'](AKIA|ASIA)[\"'][[:space:]]*[+][[:space:]]*[\"']"
+  "Concatenated secret" "-i" "(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"']*[\"'][[:space:]]*[+][[:space:]]*[\"']"
 )
 
 findings=0
