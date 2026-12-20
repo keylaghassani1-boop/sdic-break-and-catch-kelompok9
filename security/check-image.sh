@@ -46,7 +46,9 @@ while read -r line; do
     [[ "$w" == --* ]] && continue
     if [ -z "$ref" ]; then ref="$w"; elif [ "$(lower "$w")" = "as" ]; then stage="$(lower "${words[i + 1]}")"; break; fi
   done
-  if [[ "$stages" == *" $(lower "$ref") "* || "$ref" == "scratch" ]]; then
+  if [[ "$ref" == *'$'* ]]; then
+    fail "FROM $ref uses a variable, write the image and a pinned tag directly (an ARG default such as latest would hide the real tag)"
+  elif [[ "$stages" == *" $(lower "$ref") "* || "$ref" == "scratch" ]]; then
     : # an earlier build stage or an empty image, nothing to pin
   elif [[ "$ref" == *@sha256:* ]]; then
     pass "FROM $ref is pinned by digest"
