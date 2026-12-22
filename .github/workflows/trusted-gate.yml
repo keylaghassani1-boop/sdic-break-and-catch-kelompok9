@@ -1,0 +1,37 @@
+# This workflow is loaded from the base branch for pull_request_target events.
+# It executes only the scanner copied from the trusted base, never scripts from the PR.
+name: Trusted PR Gate
+
+on:
+  pull_request_target:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  trusted-secret-scan:
+    name: trusted-secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out trusted base
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Preserve scanner from the trusted base
+        run: cp security/scan-secrets.sh "$RUNNER_TEMP/scan-secrets.sh"
+
+      - name: Check out proposed PR files without executing them
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+          git checkout --detach "$PR_HEAD_SHA"
+
+      - name: Scan PR tree and added history with trusted scanner
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash "$RUNNER_TEMP/scan-secrets.sh" --history "$BASE_SHA"

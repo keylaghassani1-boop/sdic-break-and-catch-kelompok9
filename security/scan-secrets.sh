@@ -25,6 +25,7 @@ RULES=(
   "Hardcoded secret"    "-i" "(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"'[:space:]$][^\"'[:space:]]{7,}[\"']"
   "Split AWS key"       ""   "[\"'](AKIA|ASIA)[\"'][[:space:]]*[+][[:space:]]*[\"']"
   "Concatenated secret" "-i" "(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?[[:space:]]*[:=][[:space:]]*[\"'][^\"']*[\"'][[:space:]]*[+][[:space:]]*[\"']"
+  "Encoded credential assignment" "-i" "(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?[[:space:]]*[:=][[:space:]]*[\"'][A-Za-z0-9+/]{16,}={0,2}[\"']"
 )
 
 findings=0
@@ -42,6 +43,23 @@ for ((i = 0; i < ${#RULES[@]}; i += 3)); do
     report "$name" "$location"
   done < <(git grep -n -I -E $flags -e "$pattern" -- . ":(exclude)$SELF" | cut -d: -f1,2)
 done
+
+# Decode base64-looking strings in tracked files in memory and scan the decoded text.
+# Report only the location so neither raw nor decoded credentials enter CI logs.
+while IFS= read -r file; do
+  [ -f "$file" ] || continue
+  while IFS= read -r encoded; do
+    [ "${#encoded}" -ge 20 ] || continue
+    decoded="$(printf '%s' "$encoded" | base64 --decode 2>/dev/null || true)"
+    [ -n "$decoded" ] || continue
+    for ((i = 0; i < ${#RULES[@]}; i += 3)); do
+      name="${RULES[i]}" flags="${RULES[i + 1]}" pattern="${RULES[i + 2]}"
+      if printf '%s' "$decoded" | grep -qiE $flags -e "$pattern"; then
+        report "Base64-encoded $name" "$file"
+      fi
+    done
+  done < <(grep -aohE '[A-Za-z0-9+/]{20,}={0,2}' "$file" || true)
+done < <(git ls-files)
 
 # .env files hold real values by design; they belong in .gitignore, never in the repository.
 while IFS= read -r file; do
