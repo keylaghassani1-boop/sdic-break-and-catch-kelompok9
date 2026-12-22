@@ -103,3 +103,20 @@ docker rm -f blog-api
 | Fork PR shows "workflow awaiting approval" | Expected. Press **Approve and run workflows** |
 | `npm ci` complains that the lock file is out of sync | Run `npm install` locally and commit `package-lock.json` |
 | `WARN ... not listed in eol-data.txt` | A newer OS or Node.js version: add its date from https://endoflife.date |
+
+## Bukti Ruleset Branch `main` (`protect-main`)
+
+### 1. Ruleset bagian atas (status Active, Bypass list empty, target `main`)
+![Ruleset 1](f4aecf5c-a306-4237-a246-8bb288057171.jpg)
+
+### 2. Ruleset bagian tengah (Restrict deletions, Block force pushes, Require a pull request before merging)
+![Ruleset 2](596b8724-be08-4761-8077-d2e2000884d0.jpg)
+
+### 3. Ruleset bagian bawah (Require status checks to pass)
+![Ruleset 3](a59426b8-c075-4e5c-a252-a7534e0a9b62.jpg)
+
+### 4. Tambahan — `Show additional settings` pada Require a pull request before merging
+![Ruleset 4](f56c7ec1-8b7f-43f5-acf3-ce14a0e189bc.jpg)
+
+### 5. Tambahan — `Show additional settings` pada Require status checks to pass
+![Ruleset 5](f16762e3-1820-41d0-9fac-a48cdaf19694.jpg)
